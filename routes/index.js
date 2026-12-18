@@ -3,7 +3,9 @@ var randy = require('randy');
 var Readable = require('stream').Readable;
 
 function constrain(input, max) {
-  return Math.min(input, max);
+  var n = parseInt(input, 10);
+  if (isNaN(n) || n < 1) return undefined;
+  return Math.min(n, max);
 }
 
 // this is our validation middleware to ensure that any requests stay below our limits

@@ -18,21 +18,24 @@ var app = express();
 app.set('port', process.env.PORT || 3000);
 app.set('views', __dirname + '/views');
 app.set('view engine', 'ejs');
-app.use(express.favicon('public/favicon.ico'));
+app.use(express.favicon(path.join(__dirname, 'public', 'favicon.ico')));
 // you'll want to uncomment this if you're developing locally.
 // app.use(express.logger('dev'));
 app.use(cors());
-app.use(express.bodyParser());
-app.use(express.methodOverride());
-  app.use(express.cookieParser('metaphorpsum'));
-  app.use(express.session());
 app.use(app.router);
-  app.use(require('less-middleware')(path.join(__dirname, 'public')));
+app.use(require('less-middleware')(path.join(__dirname, 'public')));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// development only
 if ('development' == app.get('env')) {
   app.use(express.errorHandler());
+} else {
+  app.use(function(err, req, res, next) {
+    var status = err.status || 500;
+    if (status >= 500) console.error(err.stack || err);
+    res.statusCode = status;
+    res.setHeader('Content-Type', 'text/plain');
+    res.end(status >= 500 ? 'Internal Server Error' : 'Bad Request');
+  });
 }
 
 require('./routes')(app);
