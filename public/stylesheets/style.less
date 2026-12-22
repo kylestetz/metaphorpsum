@@ -71,7 +71,7 @@
 
 p
 {
-  .narrator;
+  .narrator();
   color: @dark;
   letter-spacing: 0.06em;
   line-height: 1.5em;
@@ -99,7 +99,7 @@ blockquote
     top: -10px;
     left: -30px;
     content: open-quote;
-    .narrator;
+    .narrator();
     font-size: 50px;
   }
   &:after
@@ -108,7 +108,7 @@ blockquote
     right: -30px;
     bottom: -40px;
     content: close-quote;
-    .narrator;
+    .narrator();
     font-size: 50px;
   }
 }
@@ -267,7 +267,7 @@ body
     padding: 4px;
     outline: none;
     border: none;
-    .narrator;
+    .narrator();
     color: @red;
     text-align: center;
     &:focus
@@ -287,7 +287,7 @@ body
     border: 0;
     border-radius: 0;
     -webkit-appearance: none;
-    .narrator;
+    .narrator();
     color: @red;
     text-align: center;
     &:focus
@@ -306,7 +306,7 @@ body
   background-color: transparent;
   color: @red;
   border: 2px solid @red;
-  .narrator;
+  .narrator();
   cursor: pointer;
   .transition(background-color 0.5s, color 0.5s;);
   &:hover

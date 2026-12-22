@@ -5,41 +5,31 @@
 // and released under the MIT license.
 // -----------------------------------------------
 
-var express = require('express')
-  , routes = require('./routes')
-  , indexRoutes = require('./routes/index')
-  , http = require('http')
-  , path = require('path')
-  , cors = require('cors');
+const express = require('express');
+const http = require('http');
+const path = require('path');
+const cors = require('cors');
+const routes = require('./routes');
 
-var app = express();
+const app = express();
 
-// all environments
 app.set('port', process.env.PORT || 3000);
-app.set('views', __dirname + '/views');
+app.set('views', path.join(__dirname, 'views'));
 app.set('view engine', 'ejs');
-app.use(express.favicon(path.join(__dirname, 'public', 'favicon.ico')));
-// you'll want to uncomment this if you're developing locally.
-// app.use(express.logger('dev'));
+app.disable('x-powered-by');
+
 app.use(cors());
-app.use(app.router);
-app.use(require('less-middleware')(path.join(__dirname, 'public')));
+routes(app);
 app.use(express.static(path.join(__dirname, 'public')));
 
-if ('development' == app.get('env')) {
-  app.use(express.errorHandler());
-} else {
-  app.use(function(err, req, res, next) {
-    var status = err.status || 500;
-    if (status >= 500) console.error(err.stack || err);
-    res.statusCode = status;
-    res.setHeader('Content-Type', 'text/plain');
-    res.end(status >= 500 ? 'Internal Server Error' : 'Bad Request');
-  });
-}
+// errors: log server errors only; never send stack traces to clients.
+app.use(function(err, req, res, next) {
+  const status = err.status || err.statusCode || 500;
+  if (status >= 500) console.error(err.stack || err);
+  if (res.headersSent) return req.socket.destroy();
+  res.status(status).type('text/plain').send(http.STATUS_CODES[status] || 'Error');
+});
 
-require('./routes')(app);
-
-http.createServer(app).listen(app.get('port'), function(){
+app.listen(app.get('port'), function() {
   console.log('Express server listening on port ' + app.get('port'));
 });

@@ -1,19 +1,18 @@
-var Sentencer = require('sentencer');
-var randy = require('randy');
-var Readable = require('stream').Readable;
+const Sentencer = require('sentencer');
+const randy = require('randy');
 
-function constrain(input, max) {
-  var n = parseInt(input, 10);
-  if (isNaN(n) || n < 1) return undefined;
+// parse a count from the URL, falling back to `fallback` when it's missing or
+// invalid, and capping it at `max` so requests stay below our limits.
+function count(input, fallback, max) {
+  const n = parseInt(input, 10);
+  if (isNaN(n) || n < 1) return fallback;
   return Math.min(n, max);
 }
 
-// this is our validation middleware to ensure that any requests stay below our limits
-function validate(req, res, next) {
-  if(req.params.number)     req.params.number     = constrain(req.params.number, 999);
-  if(req.params.sentences)  req.params.sentences  = constrain(req.params.sentences, 50);
-  if(req.params.paragraphs) req.params.paragraphs = constrain(req.params.paragraphs, 20);
-  next();
+// send plain text, or {"text": ...} when ?format=json is given.
+function sendText(req, res, text) {
+  if (req.query.format === 'json') return res.json({ text: text });
+  res.type('text/plain').send(text);
 }
 
 // ----------------------------------------------------------------------
@@ -23,129 +22,38 @@ function validate(req, res, next) {
 module.exports = function(app) {
 
   // -------------------------------------------------------------- INDEX
-  app.get('/', validate, function(req, res){
+  app.get('/', function(req, res) {
     res.render('index', { sentences: generate(4) });
   });
 
   // ---------------------------------------------------------- SENTENCES
-  app.get('/sentences/:number', validate, function(req, res){
-    var numberOfSentences = req.params.number || 4;
-    var sentenceStream = new Readable;
-    var count = 0;
-
-    var jsonFormat = req.query.format === 'json' ? true : false;
-
-    sentenceStream._read = function() {
-      count++;
-
-      if(jsonFormat && count === 1){
-        sentenceStream.push('{"text":"');
-      }
-
-      var last = (count === numberOfSentences);
-
-      sentenceStream.push( generateSentenceForStream(last) );
-
-      if(last) {
-        if(jsonFormat){
-          sentenceStream.push('"}');
-        }
-
-        return sentenceStream.push(null);
-      }
-    };
-
-    if(jsonFormat){
-      res.setHeader("Content-Type", "application/json");
-    } else {
-      res.setHeader("Content-Type", "text/plain");
-    }
-
-    sentenceStream.pipe(res);
+  app.get('/sentences/:number', function(req, res) {
+    sendText(req, res, generate(count(req.params.number, 4, 999)));
   });
 
   // --------------------------------------------------------- PARAGRAPHS
-  app.get('/paragraphs/:paragraphs/:sentences?', validate, function(req, res) {
-    var numberOfParagraphs = req.params.paragraphs || 2;
-    var numberOfSentences  = req.params.sentences  || randy.randInt(3, 6);
-    var pTags = !!req.query.p;
+  app.get('/paragraphs/:paragraphs{/:sentences}', function(req, res) {
+    const numberOfParagraphs = count(req.params.paragraphs, 2, 20);
+    const fixedSentences = count(req.params.sentences, undefined, 50);
+    const pTags = !!req.query.p;
 
-    var paragraphStream = new Readable;
-    var pCount = 1;
-    var sCount = 0;
-
-    var pJsonFormat = req.query.format === 'json' ? true : false;
-    var loopCount = 0;
-
-    paragraphStream._read = function() {
-      sCount++;
-      loopCount++;
-
-      if(pJsonFormat && loopCount === 1){
-        paragraphStream.push('{"text":"');
-      }
-
-      var endOfParagraph = (sCount === numberOfSentences);
-      var endOfStream    = (pCount === numberOfParagraphs);
-
-      if(sCount == 1 && pTags) {
-        paragraphStream.push("<p>");
-      }
-
-      paragraphStream.push( generateSentenceForStream(endOfParagraph) );
-
-      if(endOfParagraph && !endOfStream) {
-        paragraphStream.push( (pTags ? "</p>" : "") + "\n\n" );
-        sCount = 0;
-        if(!req.params.sentences) {
-          numberOfSentences = randy.randInt(3, 6);
-        }
-        pCount++;
-      }
-      if(endOfParagraph && endOfStream) {
-        if(pTags) {
-          paragraphStream.push("</p>");
-        }
-
-        if(pJsonFormat){
-          paragraphStream.push('"}');
-        }
-
-        return paragraphStream.push(null);
-      }
-    };
-
-    if(pJsonFormat){
-      res.setHeader("Content-Type", "application/json");
-    } else {
-      res.setHeader("Content-Type", "text/plain");
+    const paragraphs = [];
+    for (let i = 0; i < numberOfParagraphs; i++) {
+      const text = generate(fixedSentences || randy.randInt(3, 6));
+      paragraphs.push(pTags ? '<p>' + text + '</p>' : text);
     }
 
-    paragraphStream.pipe(res);
+    sendText(req, res, paragraphs.join('\n\n'));
   });
 };
 
-// generate sentences synchronously...
-// useful for the homepage.
+// generate a string of sentences separated by spaces.
 function generate(numberOfSentences) {
-  var sentences = "";
-  var i = 0;
-  for(i; i < numberOfSentences; i++) {
-    sentences += capitalizeFirstLetter( randomStartingPhrase() + makeSentenceFromTemplate()) + ".";
-    sentences += (numberOfSentences > 1) ? " " : "";
+  const sentences = [];
+  for (let i = 0; i < numberOfSentences; i++) {
+    sentences.push(capitalizeFirstLetter(randomStartingPhrase() + makeSentenceFromTemplate()) + '.');
   }
-  return sentences;
-}
-
-// generate one sentence at a time
-// for use in a stream.
-function generateSentenceForStream(last) {
-  // make a sentence. perhaps it has a starting phrase.
-  var phrase = randomStartingPhrase();
-  var sentence = capitalizeFirstLetter( phrase + makeSentenceFromTemplate() ) + ".";
-  // add a space if it's not the last one
-  sentence += ((last) ? "" : " ");
-  return sentence;
+  return sentences.join(' ');
 }
 
 // ----------------------------------------------------------------------
